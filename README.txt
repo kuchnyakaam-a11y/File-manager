@@ -7,7 +7,17 @@ WHAT IT DOES
    e.g.  Download/Documents/2026/12-December/APO.pdf
    "Preview" shows what will happen first. "Undo" puts everything back.
 
-2) Sort work photos: shows each photo. You tap:
+2) Sort work photos - AUTOMATIC:
+   Tap "Auto-sort all". For each photo the app guesses work type, which work, and stage:
+   - same place (GPS within 50 m) as a work already sorted -> same work, sorted by itself
+   - otherwise it looks at the photo (offline image recognition) and compares with
+     photos you sorted before. It LEARNS: sort ~3-5 photos of each type by hand first.
+   - Before/During/After guessed from the date
+   Sure -> moved automatically.  Not sure -> shown to you with its guess:
+   tap "Correct" or tap the right work type. Every answer makes it smarter.
+   (Edit types > "Forget learning" clears what it learned.)
+
+   Manual details: you tap
      a) work type (Check Dam, Crate Wall, Drain, Plantation, Retaining Wall, Other Work)
      b) stage: Before / During / After
    BEFORE-AFTER MATCHING: the app reads the GPS location saved in the photo.

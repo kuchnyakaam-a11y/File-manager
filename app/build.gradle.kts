@@ -11,8 +11,8 @@ android {
         applicationId = "com.mnm.filearranger"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
     }
 
     buildTypes {
@@ -27,4 +27,9 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+dependencies {
+    // Offline on-device image recognition (model is inside the app, no internet needed)
+    implementation("com.google.mlkit:image-labeling:17.0.9")
 }
