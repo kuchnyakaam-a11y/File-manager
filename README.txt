@@ -2,9 +2,14 @@ FILE ARRANGER - Android app
 ===========================
 
 WHAT IT DOES
-1) Arrange (any files): finds each file's type and moves it into
-     Folder / Photos|Videos|Audio|Documents|Archives|Apps|Others / Year / Month
-   e.g.  Download/Documents/2026/12-December/APO.pdf
+1) Arrange (any files):  Folder / Date / Type / Category
+     Download/2026-12-08/Photos/People/IMG_1.jpg
+     Download/2026-12-08/Photos/Scenery/IMG_2.jpg
+     Download/2026-12-08/Videos/Animals/VID_3.mp4
+     Download/2026-12-08/PDF/APO.pdf   (also Word, Excel, PowerPoint, Apps, Audio, Maps (KML)...)
+   Photo/video category is found by looking at the picture (offline). If it sees
+   something not in the list, it makes a new folder with that name.
+   Date folder can be per day, month or year.
    "Preview" shows what will happen first. "Undo" puts everything back.
 
 2) Sort work photos - AUTOMATIC:

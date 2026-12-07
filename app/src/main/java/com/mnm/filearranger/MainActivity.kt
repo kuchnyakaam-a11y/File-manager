@@ -7,6 +7,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.media.ExifInterface
+import android.media.MediaMetadataRetriever
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.label.ImageLabeling
+import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -37,26 +44,60 @@ import java.util.Locale
  * File Arranger
  * Finds the type of every file in a folder (Photos, Videos, Audio, Documents...)
  * and moves it into:  <folder>/<Type>/<Year>/<MM-Month>/file
- * Example: Download/Photos/2026/12-December/IMG_1234.jpg
+ * Example: Download/2026-12-08/Photos/People/IMG_1234.jpg
+ *          Download/2026-12-08/PDF/APO.pdf
  */
 class MainActivity : Activity() {
 
     // ---------- File type rules ----------
     private val typeMap: Map<String, String> = buildMap {
-        listOf("jpg", "jpeg", "png", "heic", "heif", "webp", "gif", "bmp", "dng", "raw")
-            .forEach { put(it, "Photos") }
-        listOf("mp4", "mkv", "3gp", "mov", "avi", "webm", "m4v", "wmv", "flv")
-            .forEach { put(it, "Videos") }
-        listOf("mp3", "m4a", "aac", "wav", "ogg", "opus", "amr", "flac", "wma")
-            .forEach { put(it, "Audio") }
-        listOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv",
-            "odt", "ods", "odp", "rtf", "kml", "kmz")
-            .forEach { put(it, "Documents") }
+        listOf("jpg", "jpeg", "png", "heic", "heif", "webp", "gif", "bmp", "dng", "raw").forEach { put(it, "Photos") }
+        listOf("mp4", "mkv", "3gp", "mov", "avi", "webm", "m4v", "wmv", "flv").forEach { put(it, "Videos") }
+        listOf("mp3", "m4a", "aac", "wav", "ogg", "opus", "amr", "flac", "wma").forEach { put(it, "Audio") }
+        put("pdf", "PDF")
+        listOf("doc", "docx", "odt", "rtf").forEach { put(it, "Word") }
+        listOf("xls", "xlsx", "xlsm", "csv", "ods").forEach { put(it, "Excel") }
+        listOf("ppt", "pptx", "odp").forEach { put(it, "PowerPoint") }
+        listOf("txt", "md", "json", "xml").forEach { put(it, "Text") }
+        listOf("kml", "kmz", "gpx", "shp", "geojson").forEach { put(it, "Maps (KML)") }
         listOf("zip", "rar", "7z", "tar", "gz").forEach { put(it, "Archives") }
-        put("apk", "Apps"); put("apks", "Apps"); put("xapk", "Apps")
+        listOf("apk", "apks", "xapk").forEach { put(it, "Apps") }
+        listOf("vcf").forEach { put(it, "Contacts") }
     }
     private val photoExt = setOf("jpg", "jpeg", "png", "heic", "heif", "webp", "dng")
     private val typeFolders = setOf("Photos", "Videos", "Audio", "Documents", "Archives", "Apps", "Others")
+    private val dateFolderRx = Regex("\\d{4}(-\\d{2}){0,2}")
+
+    // ---------- Photo categories: what the phone sees in the picture ----------
+    private val categoryWords: List<Pair<String, Set<String>>> = listOf(
+        "People" to setOf("Selfie", "Smile", "Beard", "Moustache", "Hair", "Baby", "Bride", "Crowd", "Team",
+            "Dude", "Eyelash", "Child", "Person", "Face", "Groom", "Muscle", "Tattoo", "Gesture", "Lipstick",
+            "Sitting", "Standing", "Dance", "Wedding", "Event", "Party", "Graduation", "Fun", "Glasses"),
+        "Scenery" to setOf("Sky", "Cloud", "Mountain", "Lake", "River", "Waterfall", "Sunset", "Beach",
+            "Snow", "Rock", "Himalayan", "Glacier", "Iceberg", "Desert", "Canyon", "Cliff", "Sea", "Ocean",
+            "Valley", "Hill", "Landscape", "Horizon", "Rainbow", "Storm", "Lightning", "Waterway", "Pond"),
+        "Plants & Trees" to setOf("Plant", "Flower", "Tree", "Leaf", "Garden", "Moss", "Petal", "Grass",
+            "Forest", "Jungle", "Bamboo", "Bonsai", "Vegetable", "Lawn", "Field", "Wood"),
+        "Animals" to setOf("Bird", "Dog", "Cat", "Horse", "Cattle", "Insect", "Butterfly", "Bear", "Monkey",
+            "Goat", "Sheep", "Fish", "Reptile", "Snake", "Duck", "Pet", "Bull", "Deer", "Rabbit", "Penguin",
+            "Shetland sheepdog", "Bee", "Spider", "Larva", "Crocodile", "Turtle"),
+        "Food" to setOf("Food", "Cuisine", "Dish", "Fruit", "Bento", "Cake", "Bread", "Cookie", "Pizza",
+            "Cheeseburger", "Hot dog", "Pasta", "Tea", "Coffee", "Drink", "Juice", "Wine", "Cappuccino", "Pie",
+            "Sushi", "Soup", "Noodle", "Egg", "Dessert", "Candy", "Lunch", "Supper", "Breakfast"),
+        "Buildings & Places" to setOf("Building", "Bridge", "Tower", "Skyscraper", "Church", "Castle",
+            "Temple", "Monument", "Statue", "Dam", "Pier", "Factory", "House", "Room", "Stadium", "Shipwreck",
+            "Interior design", "Couch", "Bathroom", "Kitchen", "Home good", "Road", "Street", "City"),
+        "Vehicles" to setOf("Car", "Vehicle", "Bus", "Truck", "Tractor", "Motorcycle", "Bicycle", "Train",
+            "Airplane", "Boat", "Wheel", "Tire", "Helmet", "Rafting", "Sled", "Racing", "Jet ski", "Skateboard"),
+        "Documents & Screenshots" to setOf("Paper", "Poster", "Menu", "Receipt", "Newspaper", "Comics",
+            "Text", "Document", "Screenshot", "Handwriting", "Calendar", "Book", "Notebook", "Font", "Paper towel"),
+        "Phones & Gadgets" to setOf("Mobile phone", "Computer", "Laptop", "Television", "Camera", "Screen",
+            "Keyboard", "Monitor", "Headphones", "Gadget", "Cell phone")
+    )
+    private val labeler by lazy {
+        ImageLabeling.getClient(ImageLabelerOptions.Builder().setConfidenceThreshold(0.5f).build())
+    }
+
     private val undoFileName = ".file_arranger_undo.txt"
 
     private val root: File = Environment.getExternalStorageDirectory()
@@ -73,6 +114,8 @@ class MainActivity : Activity() {
 
     private lateinit var pathInput: EditText
     private lateinit var subfolderCheck: CheckBox
+    private lateinit var categoryCheck: CheckBox
+    private lateinit var dateSpinner: Spinner
     private lateinit var logView: TextView
     private lateinit var logScroll: ScrollView
     private lateinit var buttons: List<Button>
@@ -126,8 +169,23 @@ class MainActivity : Activity() {
         }
         layout.addView(subfolderCheck)
 
+        categoryCheck = CheckBox(this).apply {
+            text = "Sort photos & videos by what is in them (People, Scenery…)"
+            isChecked = true
+        }
+        layout.addView(categoryCheck)
+
+        val dateRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        dateRow.addView(TextView(this).apply { text = "Date folder:  "; textSize = 14f })
+        dateSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("Each day (2026-12-08)", "Each month (2026-12)", "Each year (2026)"))
+        }
+        dateRow.addView(dateSpinner, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        layout.addView(dateRow)
+
         layout.addView(TextView(this).apply {
-            text = "Files go to: Folder / Type / Year / Month\n(e.g. Photos/2026/12-December)"
+            text = "Files go to: Folder / Date / Type / Category\n(e.g. 2026-12-08/Photos/People, 2026-12-08/PDF)"
             textSize = 13f
             setPadding(0, pad / 2, 0, pad / 2)
         })
@@ -163,7 +221,7 @@ class MainActivity : Activity() {
         arrangeBtn.setOnClickListener {
             AlertDialog.Builder(this)
                 .setTitle("Arrange files?")
-                .setMessage("Files in this folder will be moved into Type/Year/Month folders. You can Undo later.")
+                .setMessage("Files will be moved into Date / Type / Category folders. You can Undo later.")
                 .setPositiveButton("Arrange") { _, _ -> run(dryRun = false) }
                 .setNegativeButton("Cancel", null)
                 .show()
@@ -236,7 +294,8 @@ class MainActivity : Activity() {
             if (f.isFile) out.add(f)
             else if (includeSub && f.isDirectory) {
                 // never re-sort folders this app already created
-                if (dir == top && f.name in typeFolders) return@forEach
+                if (dir == top && (f.name in typeFolders || f.name.matches(dateFolderRx) ||
+                            f.name in workTypeFolders())) return@forEach
                 out.addAll(collectFiles(f, true, top))
             }
         }
@@ -255,50 +314,91 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun workTypeFolders(): Set<String> =
+        (getSharedPreferences("work_types", MODE_PRIVATE).getString("list", null)
+            ?.split("|") ?: listOf("Check Dam", "Crate Wall", "Drain", "Plantation", "Retaining Wall", "Other Work"))
+            .map { it.trim() }.toSet()
+
+    /** Looks at the picture and gives a category name (People, Scenery…, or a new one it sees). */
+    private fun categoryOf(f: File, type: String): String {
+        val bmp: Bitmap? = try {
+            if (type == "Photos") loadSmall(f)
+            else MediaMetadataRetriever().run {
+                setDataSource(f.absolutePath)
+                val frame = getFrameAtTime(1_000_000)        // frame at 1 second
+                release()
+                frame?.let { if (maxOf(it.width, it.height) > 800) Bitmap.createScaledBitmap(it,
+                    it.width * 640 / maxOf(it.width, it.height), it.height * 640 / maxOf(it.width, it.height), true) else it }
+            }
+        } catch (_: Exception) { null }
+        if (f.name.contains("screenshot", true) || f.parentFile?.name?.contains("screenshot", true) == true)
+            return "Documents & Screenshots"
+        if (bmp == null) return "Others"
+        val labels = try {
+            Tasks.await(labeler.process(InputImage.fromBitmap(bmp, 0))).sortedByDescending { it.confidence }
+        } catch (_: Exception) { emptyList() }
+        if (labels.isEmpty()) return "Others"
+
+        // add up how strongly each known category is seen
+        val score = HashMap<String, Float>()
+        labels.forEach { l ->
+            categoryWords.forEach { (cat, words) ->
+                if (words.any { it.equals(l.text, true) }) score[cat] = (score[cat] ?: 0f) + l.confidence
+            }
+        }
+        score.maxByOrNull { it.value }?.let { return it.key }
+
+        // nothing known: make a new category from what it sees most clearly
+        val top = labels.first()
+        return if (top.confidence >= 0.7f) top.text.replace(Regex("[/\\\\:*?\"<>|]"), "-") else "Others"
+    }
+
+    private fun loadSmall(f: File): Bitmap? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.absolutePath, o)
+        var s = 1
+        while (maxOf(o.outWidth, o.outHeight) / (s * 2) >= 640) s *= 2
+        return BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = s })
+    }
+
     private fun run(dryRun: Boolean) {
         if (!hasPermission()) { askPermissionIfNeeded(); return }
         val folder = File(pathInput.text.toString().trim())
         if (!folder.isDirectory) { toast("Folder not found: ${folder.path}"); return }
         val includeSub = subfolderCheck.isChecked
+        val useCategories = categoryCheck.isChecked
+        val datePattern = when (dateSpinner.selectedItemPosition) { 1 -> "yyyy-MM"; 2 -> "yyyy"; else -> "yyyy-MM-dd" }
 
         setBusy(true)
         log(if (dryRun) "PREVIEW (nothing is moved)\n" else "ARRANGING...\n", clear = true)
 
         Thread {
-            val months = arrayOf("January", "February", "March", "April", "May", "June", "July",
-                "August", "September", "October", "November", "December")
+            val fmt = SimpleDateFormat(datePattern, Locale.US)
             val files = collectFiles(folder, includeSub, folder)
             val counts = sortedMapOf<String, Int>()
             val moves = mutableListOf<Move>()
             var failed = 0
-            val cal = Calendar.getInstance()
 
-            for (f in files) {
+            files.forEachIndexed { i, f ->
                 val type = typeOf(f)
-                cal.timeInMillis = dateOf(f)
-                val y = cal.get(Calendar.YEAR)
-                val m = cal.get(Calendar.MONTH)
-                val monthFolder = String.format(Locale.US, "%02d-%s", m + 1, months[m])
-                val destDir = File(folder, "$type/$y/$monthFolder")
-                if (f.parentFile == destDir) continue                 // already in place
-                counts[type] = (counts[type] ?: 0) + 1
+                val date = fmt.format(java.util.Date(dateOf(f)))
+                val cat = if (useCategories && (type == "Photos" || type == "Videos")) categoryOf(f, type) else null
+                val rel = if (cat != null) "$date/$type/$cat" else "$date/$type"
+                val destDir = File(folder, rel)
+                if (f.parentFile == destDir) return@forEachIndexed             // already in place
+                val key = if (cat != null) "$type / $cat" else type
+                counts[key] = (counts[key] ?: 0) + 1
 
                 if (dryRun) {
-                    log("${f.name}  →  $type/$y/$monthFolder")
-                    continue
+                    log("${f.name}  →  $rel")
+                    return@forEachIndexed
                 }
                 destDir.mkdirs()
                 val target = uniqueTarget(File(destDir, f.name))
-                val ok = f.renameTo(target) || (try {
-                    f.copyTo(target); f.delete(); true
-                } catch (_: Exception) { false })
-                if (ok) {
-                    moves.add(Move(f, target))
-                    log("✓ ${f.name}  →  $type/$y/$monthFolder")
-                } else {
-                    failed++
-                    log("✗ Could not move ${f.name}")
-                }
+                val ok = f.renameTo(target) || (try { f.copyTo(target); f.delete(); true } catch (_: Exception) { false })
+                if (ok) { moves.add(Move(f, target)); log("✓ ${f.name}  →  $rel") }
+                else { failed++; log("✗ Could not move ${f.name}") }
+                if (i % 25 == 0 && i > 0) log("   … ${i + 1} of ${files.size}")
             }
 
             if (!dryRun && moves.isNotEmpty()) {
@@ -308,10 +408,12 @@ class MainActivity : Activity() {
 
             val summary = buildString {
                 append("\n——— Summary ———\n")
-                if (counts.isEmpty()) append("Nothing to arrange. All files are already in place.\n")
-                counts.forEach { (t, n) -> append("$t: $n\n") }
-                if (dryRun) append("Tap Arrange to move these files.")
-                else append("Moved ${moves.size} files" + if (failed > 0) ", $failed failed." else ".")
+                if (counts.isEmpty()) append("Nothing to arrange – no loose files found in this folder.")
+                else {
+                    counts.forEach { (t, n) -> append("$t: $n\n") }
+                    if (dryRun) append("\nTap Arrange to move these files.")
+                    else append("\nMoved ${moves.size} files" + if (failed > 0) ", $failed failed." else ".")
+                }
             }
             log(summary)
             ui.post { setBusy(false) }
@@ -347,6 +449,7 @@ class MainActivity : Activity() {
             }
             undoFile.delete()
             typeFolders.forEach { deleteEmptyDirs(File(folder, it)) }
+            folder.listFiles()?.filter { it.isDirectory && it.name.matches(dateFolderRx) }?.forEach { deleteEmptyDirs(it) }
             log("Moved $back files back to where they were.")
             ui.post { setBusy(false) }
         }.start()
