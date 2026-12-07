@@ -4,8 +4,10 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.media.ExifInterface
 import android.os.Bundle
@@ -101,7 +103,7 @@ class SortPhotosActivity : Activity() {
     private fun buildUi() {
         val c = this
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(Ui.header(this, "Sort work photos", "Auto-detect work, stage and site") { finish() })
+        root.addView(Ui.header(this, "Sort work photos", "Auto-detect work, stage and site • stamped copies for reports") { finish() })
 
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -447,6 +449,7 @@ class SortPhotosActivity : Activity() {
     private fun goBack() {
         if (history.isEmpty()) { if (index > 0) { index--; show() }; return }
         val (from, to) = history.removeAt(history.size - 1)
+        stampedFileOf(to).delete()
         if (to.renameTo(from)) {
             val uf = File(folder, UNDO_FILE)
             if (uf.exists()) uf.writeText(uf.readLines()
@@ -489,7 +492,56 @@ class SortPhotosActivity : Activity() {
         if (!f.renameTo(target)) return null
         synchronized(this) { File(folder, UNDO_FILE).appendText("${target.absolutePath}\t${f.absolutePath}\n") }
         labelCache[target.absolutePath] = labelCache[f.absolutePath] ?: emptyMap()
+        Thread { stampCopy(target, w, stage) }.start()
         return target
+    }
+
+    private fun stampedFileOf(photo: File) = File(photo.parentFile, "Stamped/${photo.nameWithoutExtension}_stamped.jpg")
+
+    /**
+     * Report copy with a stamp: work, site, stage, date-time and GPS written at the bottom.
+     * Saved in <work folder>/Stamped/ – the original photo is not changed.
+     */
+    private fun stampCopy(src: File, w: Work, stage: String) {
+        try {
+            val base = loadBitmap(src, 2000) ?: return
+            val bmp = base.copy(Bitmap.Config.ARGB_8888, true)
+            val canvas = Canvas(bmp)
+            val gps = gpsOf(src)
+            val date = SimpleDateFormat("dd-MM-yyyy  hh:mm a", Locale.ENGLISH).format(Date(dateOf(src)))
+            val lines = listOf(
+                "${w.type}  •  ${w.folderName}",
+                "Stage: ${stage.substringAfter("-")}     $date",
+                if (gps != null) String.format(Locale.US, "Lat %.6f   Long %.6f", gps[0], gps[1]) else "GPS: not available"
+            )
+            val ts = maxOf(bmp.width, bmp.height) / 42f
+            val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE; textSize = ts; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                setShadowLayer(ts / 8, 0f, 0f, Color.BLACK)
+            }
+            val lineH = ts * 1.35f
+            val boxH = lineH * lines.size + ts * 0.9f
+            canvas.drawRect(0f, bmp.height - boxH, bmp.width.toFloat(), bmp.height.toFloat(),
+                Paint().apply { color = Color.argb(150, 0, 0, 0) })
+            canvas.drawRect(0f, bmp.height - boxH, ts * 0.25f, bmp.height.toFloat(),
+                Paint().apply { color = Color.parseColor("#FFB300") })
+            lines.forEachIndexed { i, l ->
+                canvas.drawText(l, ts * 0.8f, bmp.height - boxH + ts * 0.45f + lineH * (i + 1) - ts * 0.3f, text)
+            }
+            val out = stampedFileOf(src)
+            out.parentFile?.mkdirs()
+            out.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+            try {   // keep date taken + GPS in the stamped copy too
+                val o = ExifInterface(src.absolutePath); val n = ExifInterface(out.absolutePath)
+                listOf(ExifInterface.TAG_DATETIME_ORIGINAL, ExifInterface.TAG_DATETIME,
+                    ExifInterface.TAG_GPS_LATITUDE, ExifInterface.TAG_GPS_LATITUDE_REF,
+                    ExifInterface.TAG_GPS_LONGITUDE, ExifInterface.TAG_GPS_LONGITUDE_REF)
+                    .forEach { t -> o.getAttribute(t)?.let { n.setAttribute(t, it) } }
+                n.saveAttributes()
+            } catch (_: Exception) { }
+            out.setLastModified(src.lastModified())
+            bmp.recycle()
+        } catch (_: Throwable) { }
     }
 
     // ---------- Work types ----------

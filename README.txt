@@ -2,14 +2,13 @@ FILE ARRANGER - Android app
 ===========================
 
 WHAT IT DOES
-1) Arrange (any files): each sort makes ONE folder named with the day you sorted.
-   Inside it: Category > Year > Month (year/month = the file's own date)
-     Download/2026-12-08/Photos/People/2026/11-November/IMG_1.jpg
-     Download/2026-12-08/Photos/Scenery/2026/12-December/IMG_7.jpg
-     Download/2026-12-08/PDF/2025/03-March/APO.pdf
-   Categories: Photos & Videos (People, Scenery, Plants, Animals... found by looking at
-   the picture), PDF, Word, Excel, PowerPoint, Apps, Audio, Maps (KML), Archives, Others.
-   "Preview" shows what will happen first. "Undo" puts everything back.
+1) Arrange: everything goes into ONE folder "Sorted" inside the folder you sort:
+     Download/Sorted/Photos/People/2026/12-December/IMG_1.jpg
+     Download/Sorted/PDF/2025/03-March/APO.pdf
+     Download/Sorted/Duplicates/   (exact extra copies - safe to delete)
+   Each new sort adds new files into the same Sorted folder.
+   Files still downloading / empty are skipped. Preview first, Undo if needed.
+   Daily auto-sort: switch ON, pick time and folders; a notification tells what was sorted.
 
 2) Sort work photos - AUTOMATIC:
    Tap "Auto-sort all". For each photo the app guesses work type, which work, and stage:
@@ -37,7 +36,8 @@ WHAT IT DOES
    "Edit types" lets you add your own (e.g. Spur, Gabion, Nursery).
    "Back" undoes the last photo.
 
-3) Compress whole folder (originals never changed):
+3) Clean & Compress: Scan finds duplicates, old APKs, big files, empty folders; tick and delete.
+   Compress whole folder (originals never changed):
    - Make one ZIP file -> saved next to the folder, e.g. Check Dam_2026-12-08_0015.zip
    - Smaller photos (Medium ~300 KB / Small ~100 KB) -> copies go to "<folder>_compressed",
      same subfolders and names; date taken and GPS are kept. PDFs etc. are copied as they are.

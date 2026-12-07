@@ -11,8 +11,8 @@ android {
         applicationId = "com.mnm.workphotos"
         minSdk = 24
         targetSdk = 34
-        versionCode = 8
-        versionName = "8.0"
+        versionCode = 9
+        versionName = "9.0"
         // Only phone processors (keeps the app much smaller)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -44,4 +44,6 @@ android {
 dependencies {
     // Offline on-device image recognition (model is inside the app, no internet needed)
     implementation("com.google.mlkit:image-labeling:17.0.9")
+    // Daily background sorting
+    implementation("androidx.work:work-runtime:2.9.1")
 }

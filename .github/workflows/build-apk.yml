@@ -18,7 +18,9 @@ jobs:
         with:
           gradle-version: '8.7'
       - run: echo "sdk.dir=$ANDROID_HOME" > local.properties && ls $ANDROID_HOME/platforms
-      - run: gradle assembleDebug --no-daemon
+      - run: |
+          set -o pipefail
+          gradle assembleDebug --no-daemon 2>&1 | tee build.log
       - run: cp app/build/outputs/apk/debug/app-debug.apk FileArranger.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -37,3 +39,11 @@ jobs:
           git config user.name "github-actions"; git config user.email "actions@github.com"
           git add FileArranger.apk && git commit -qm "APK build ${{ github.run_number }}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" apk
+      # If the build fails, save the log on a "buildlog" branch so it can be read
+      - if: failure()
+        run: |
+          mkdir logout && cp build.log logout/ 2>/dev/null || echo "no log" > logout/build.log
+          cd logout && git init -q -b buildlog
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add build.log && git commit -qm "build log ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" buildlog
