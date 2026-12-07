@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.graphics.Typeface
 import android.media.ExifInterface
 import android.media.MediaMetadataRetriever
@@ -118,7 +119,7 @@ class MainActivity : Activity() {
     private lateinit var dateSpinner: Spinner
     private lateinit var logView: TextView
     private lateinit var logScroll: ScrollView
-    private lateinit var buttons: List<Button>
+    private lateinit var buttons: List<View>
     private val ui = Handler(Looper.getMainLooper())
 
     private data class Move(val from: File, val to: File)
@@ -131,30 +132,34 @@ class MainActivity : Activity() {
 
     // ---------- UI (built in code, no XML needed) ----------
     private fun buildUi() {
-        val pad = (16 * resources.displayMetrics.density).toInt()
-        val layout = LinearLayout(this).apply {
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(Ui.header(this, "File Arranger", "Sort  •  Arrange  •  Compress"))
+
+        val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad)
+            setPadding(0, 0, 0, Ui.dp(this@MainActivity, 24))
         }
 
-        layout.addView(TextView(this).apply {
-            text = "Choose a folder to arrange"
-            textSize = 18f
-            setTypeface(typeface, Typeface.BOLD)
-        })
-
-        val spinner = Spinner(this)
-        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
-            quickFolders.map { it.first })
-        layout.addView(spinner, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-
+        // ----- Card 1: folder -----
+        val folderCard = Ui.card(this)
+        folderCard.addView(Ui.sectionTitle(this, "Folder", R.drawable.ic_folder))
+        val spinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, quickFolders.map { it.first })
+            background = Ui.rounded(this@MainActivity, Ui.GREEN_LIGHT, 10)
+            setPadding(Ui.dp(this@MainActivity, 8), 0, 0, 0)
+        }
+        folderCard.addView(spinner, LinearLayout.LayoutParams(MATCH_PARENT, Ui.dp(this, 46)))
         pathInput = EditText(this).apply {
             setText(File(root, "Download").absolutePath)
-            textSize = 14f
+            textSize = 13f
+            setTextColor(Ui.MUTED)
             isSingleLine = true
+            background = Ui.rounded(this@MainActivity, Color.WHITE, 10, Ui.LINE)
+            setPadding(Ui.dp(this@MainActivity, 12), Ui.dp(this@MainActivity, 10), Ui.dp(this@MainActivity, 12), Ui.dp(this@MainActivity, 10))
         }
-        layout.addView(pathInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-
+        folderCard.addView(pathInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+            topMargin = Ui.dp(this@MainActivity, 8)
+        })
         spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
                 val rel = quickFolders[pos].second
@@ -162,60 +167,84 @@ class MainActivity : Activity() {
             }
             override fun onNothingSelected(p: AdapterView<*>?) {}
         }
+        body.addView(folderCard, Ui.cardParams(this))
 
-        subfolderCheck = CheckBox(this).apply {
-            text = "Also include files inside subfolders"
-            isChecked = false
+        // ----- Card 2: arrange -----
+        val arrangeCard = Ui.card(this)
+        arrangeCard.addView(Ui.sectionTitle(this, "Arrange files", R.drawable.ic_arrange))
+        arrangeCard.addView(Ui.hint(this, "Date  ›  File type  ›  Category\ne.g. 2026-12-08 › Photos › People,   2026-12-08 › PDF"))
+
+        val dateRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, Ui.dp(this@MainActivity, 10), 0, Ui.dp(this@MainActivity, 4))
         }
-        layout.addView(subfolderCheck)
-
-        categoryCheck = CheckBox(this).apply {
-            text = "Sort photos & videos by what is in them (People, Scenery…)"
-            isChecked = true
-        }
-        layout.addView(categoryCheck)
-
-        val dateRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        dateRow.addView(TextView(this).apply { text = "Date folder:  "; textSize = 14f })
+        dateRow.addView(TextView(this).apply { text = "Date folder"; textSize = 14f; setTextColor(Ui.TEXT) })
         dateSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Each day (2026-12-08)", "Each month (2026-12)", "Each year (2026)"))
+                listOf("Each day", "Each month", "Each year"))
+            background = Ui.rounded(this@MainActivity, Ui.GREEN_LIGHT, 10)
+            setPadding(Ui.dp(this@MainActivity, 8), 0, 0, 0)
         }
-        dateRow.addView(dateSpinner, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        layout.addView(dateRow)
-
-        layout.addView(TextView(this).apply {
-            text = "Files go to: Folder / Date / Type / Category\n(e.g. 2026-12-08/Photos/People, 2026-12-08/PDF)"
-            textSize = 13f
-            setPadding(0, pad / 2, 0, pad / 2)
+        dateRow.addView(dateSpinner, LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1f).apply {
+            marginStart = Ui.dp(this@MainActivity, 12)
         })
+        arrangeCard.addView(dateRow)
 
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val previewBtn = Button(this).apply { text = "Preview" }
-        val arrangeBtn = Button(this).apply { text = "Arrange" }
-        val undoBtn = Button(this).apply { text = "Undo" }
-        listOf(previewBtn, arrangeBtn, undoBtn).forEach {
-            row.addView(it, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        }
-        layout.addView(row)
+        categoryCheck = Ui.styleCheck(this, CheckBox(this).apply {
+            text = "Find photo category (People, Scenery…)"; isChecked = true })
+        arrangeCard.addView(categoryCheck)
+        subfolderCheck = Ui.styleCheck(this, CheckBox(this).apply {
+            text = "Include files inside subfolders"; isChecked = false })
+        arrangeCard.addView(subfolderCheck)
 
-        val workBtn = Button(this).apply {
-            text = "📷 Sort work photos (Check Dam, Drain, Plantation…)"
-            isAllCaps = false
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, Ui.dp(this@MainActivity, 10), 0, 0)
         }
-        workBtn.setOnClickListener {
+        val previewBtn = Ui.button(this, "Preview", R.drawable.ic_preview, Ui.Style.OUTLINED)
+        val arrangeBtn = Ui.button(this, "Arrange", R.drawable.ic_check, Ui.Style.FILLED)
+        val undoBtn = Ui.button(this, "Undo", R.drawable.ic_undo, Ui.Style.SOFT, Ui.MUTED)
+        listOf(previewBtn, arrangeBtn, undoBtn).forEachIndexed { i, b ->
+            row.addView(b, LinearLayout.LayoutParams(0, WRAP_CONTENT, if (i == 1) 1.3f else 1f).apply {
+                if (i > 0) marginStart = Ui.dp(this@MainActivity, 8)
+            })
+        }
+        arrangeCard.addView(row)
+        body.addView(arrangeCard, Ui.cardParams(this))
+
+        // ----- Tiles -----
+        val workTile = Ui.tile(this, "Sort work photos", "Check Dam, Drain, Plantation… before / after",
+            R.drawable.ic_camera, Color.parseColor("#E08E00"))
+        workTile.setOnClickListener {
             if (!hasPermission()) { askPermissionIfNeeded(); return@setOnClickListener }
             val folder = File(pathInput.text.toString().trim())
             if (!folder.isDirectory) { toast("Folder not found: ${folder.path}"); return@setOnClickListener }
             startActivity(Intent(this, SortPhotosActivity::class.java)
                 .putExtra(SortPhotosActivity.EXTRA_FOLDER, folder.absolutePath))
         }
-        layout.addView(workBtn, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        body.addView(workTile, Ui.cardParams(this))
 
-        val compressBtn = Button(this).apply { text = "🗜 Compress whole folder"; isAllCaps = false }
-        compressBtn.setOnClickListener { compressMenu() }
-        layout.addView(compressBtn, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        buttons = listOf(previewBtn, arrangeBtn, undoBtn, workBtn, compressBtn)
+        val compressTile = Ui.tile(this, "Compress folder", "ZIP file or smaller photos",
+            R.drawable.ic_compress, Ui.TEAL)
+        compressTile.setOnClickListener { compressMenu() }
+        body.addView(compressTile, Ui.cardParams(this))
+
+        // ----- Card 3: results -----
+        val logCard = Ui.card(this)
+        logCard.addView(Ui.sectionTitle(this, "Results", R.drawable.ic_log))
+        logView = TextView(this).apply {
+            textSize = 12f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Ui.TEXT)
+            text = "Tip: tap Preview first to see what will happen.\nNothing is moved until you tap Arrange."
+        }
+        logCard.addView(logView)
+        body.addView(logCard, Ui.cardParams(this))
+
+        logScroll = ScrollView(this).apply { addView(body); isFillViewport = true }
+        page.addView(logScroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+
+        buttons = listOf(previewBtn, arrangeBtn, undoBtn, workTile, compressTile)
 
         previewBtn.setOnClickListener { run(dryRun = true) }
         arrangeBtn.setOnClickListener {
@@ -228,16 +257,7 @@ class MainActivity : Activity() {
         }
         undoBtn.setOnClickListener { undo() }
 
-        logView = TextView(this).apply {
-            textSize = 12f
-            typeface = Typeface.MONOSPACE
-            gravity = Gravity.TOP
-            text = "Tip: tap Preview first to see what will happen."
-        }
-        logScroll = ScrollView(this).apply { addView(logView) }
-        layout.addView(logScroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-
-        setContentView(layout)
+        setContentView(page)
     }
 
     // ---------- Permissions ----------
@@ -601,7 +621,7 @@ class MainActivity : Activity() {
         logScroll.post { logScroll.fullScroll(View.FOCUS_DOWN) }
     }
 
-    private fun setBusy(busy: Boolean) = buttons.forEach { it.isEnabled = !busy }
+    private fun setBusy(busy: Boolean) = buttons.forEach { it.isEnabled = !busy; it.alpha = if (busy) 0.5f else 1f }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 }

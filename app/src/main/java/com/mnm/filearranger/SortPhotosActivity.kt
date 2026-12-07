@@ -87,7 +87,6 @@ class SortPhotosActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         folder = File(intent.getStringExtra(EXTRA_FOLDER) ?: "")
-        title = "Sort work photos"
         photos = (folder.listFiles() ?: emptyArray())
             .filter { it.isFile && !it.name.startsWith(".") && it.extension.lowercase(Locale.ROOT) in PHOTO_EXT }
             .sortedBy { dateOf(it) }
@@ -100,46 +99,53 @@ class SortPhotosActivity : Activity() {
     //  UI
     // =====================================================================
     private fun buildUi() {
-        val pad = (12 * resources.displayMetrics.density).toInt()
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad) }
+        val c = this
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(Ui.header(this, "Sort work photos", "Auto-detect work, stage and site") { finish() })
 
-        autoBtn = Button(this).apply {
-            text = "⚡ Auto-sort all (asks only when unsure)"
-            isAllCaps = false
-            setOnClickListener { autoSortAll() }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(Ui.dp(c, 14), Ui.dp(c, 10), Ui.dp(c, 14), Ui.dp(c, 10))
         }
-        root.addView(autoBtn, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
-        info = TextView(this).apply { textSize = 13f }
-        root.addView(info)
+        autoBtn = Ui.button(this, "Auto-sort all  (asks only when unsure)", R.drawable.ic_bolt, Ui.Style.FILLED,
+            Color.parseColor("#E08E00"))
+        autoBtn.setOnClickListener { autoSortAll() }
+        body.addView(autoBtn, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
-        image = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
-        root.addView(image, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-
-        guessView = TextView(this).apply {
-            textSize = 15f; setTypeface(typeface, Typeface.BOLD); setPadding(0, pad / 2, 0, pad / 2)
+        info = TextView(this).apply {
+            textSize = 12f; setTextColor(Ui.MUTED); setPadding(Ui.dp(c, 2), Ui.dp(c, 8), 0, Ui.dp(c, 6))
         }
-        root.addView(guessView)
+        body.addView(info)
 
-        okBtn = Button(this).apply {
-            text = "✓ Correct – move it"
-            isAllCaps = false
-            setBackgroundColor(Color.parseColor("#2E7D32")); setTextColor(Color.WHITE)
-            setOnClickListener { currentGuess?.let { acceptGuess(it) } }
+        image = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = Ui.rounded(c, Color.parseColor("#263238"), 16)
+            clipToOutline = true
         }
-        root.addView(okBtn, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        body.addView(image, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
 
-        root.addView(TextView(this).apply { text = "Wrong? Tap the right work type:"; textSize = 12f })
+        val guessCard = Ui.card(this)
+        guessView = TextView(this).apply { textSize = 15f; setTextColor(Ui.TEXT); setTypeface(typeface, Typeface.BOLD) }
+        guessCard.addView(guessView)
+        okBtn = Ui.button(this, "Correct – move it", R.drawable.ic_check, Ui.Style.FILLED)
+        okBtn.setOnClickListener { currentGuess?.let { acceptGuess(it) } }
+        guessCard.addView(okBtn, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = Ui.dp(c, 10) })
+        guessCard.addView(Ui.hint(this, "Wrong? Tap the right work type:").apply { setPadding(0, Ui.dp(c, 10), 0, Ui.dp(c, 4)) })
         buttonArea = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(buttonArea)
+        guessCard.addView(buttonArea)
+        body.addView(guessCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = Ui.dp(c, 10) })
 
-        val bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val back = Button(this).apply { text = "↶ Back"; setOnClickListener { goBack() } }
-        val skip = Button(this).apply { text = "Skip →"; setOnClickListener { index++; show() } }
-        val edit = Button(this).apply { text = "Edit types"; setOnClickListener { editWorkTypes() } }
-        listOf(back, skip, edit).forEach { bottom.addView(it, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) }
-        root.addView(bottom)
+        val bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, Ui.dp(c, 10), 0, 0) }
+        val back = Ui.button(this, "Back", R.drawable.ic_undo, Ui.Style.OUTLINED).apply { setOnClickListener { goBack() } }
+        val skip = Ui.button(this, "Skip", R.drawable.ic_skip, Ui.Style.OUTLINED).apply { setOnClickListener { index++; show() } }
+        val edit = Ui.button(this, "Types", R.drawable.ic_edit, Ui.Style.SOFT).apply { setOnClickListener { editWorkTypes() } }
+        listOf(back, skip, edit).forEachIndexed { i, v ->
+            bottom.addView(v, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = Ui.dp(c, 8) })
+        }
+        body.addView(bottom)
 
+        root.addView(body, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         setContentView(root)
         buildTypeButtons()
     }
@@ -150,16 +156,21 @@ class SortPhotosActivity : Activity() {
         val types = workTypes()
         types.forEachIndexed { i, t ->
             if (i % 3 == 0) {
-                row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, Ui.dp(this@SortPhotosActivity, 4), 0, 0) }
                 buttonArea.addView(row)
             }
-            row!!.addView(Button(this).apply {
-                text = t; isAllCaps = false; textSize = 12f
+            row!!.addView(Ui.button(this, t, null, Ui.Style.SOFT).apply {
+                textSize = 12.5f; minHeight = Ui.dp(this@SortPhotosActivity, 42)
+                setPadding(Ui.dp(this@SortPhotosActivity, 4), 0, Ui.dp(this@SortPhotosActivity, 4), 0)
                 setOnClickListener { sortManually(t) }
-            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+                if (i % 3 > 0) marginStart = Ui.dp(this@SortPhotosActivity, 6)
+            })
         }
         val rem = types.size % 3
-        if (rem != 0) repeat(3 - rem) { row?.addView(TextView(this), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) }
+        if (rem != 0) repeat(3 - rem) {
+            row?.addView(TextView(this), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = Ui.dp(this@SortPhotosActivity, 6) })
+        }
     }
 
     private fun show() {
@@ -168,7 +179,7 @@ class SortPhotosActivity : Activity() {
             image.setImageBitmap(null)
             info.text = ""
             guessView.text = "All done! ${history.size} photos sorted.\nPress back to return."
-            okBtn.isEnabled = false
+            okBtn.isEnabled = false; okBtn.alpha = 0.5f
             return
         }
         val f = photos[index]
@@ -176,7 +187,7 @@ class SortPhotosActivity : Activity() {
         info.text = "Photo ${index + 1} of ${photos.size}  •  $d\n${f.name}"
         image.setImageBitmap(loadBitmap(f, 1600))
         guessView.text = "🤖 Looking at the photo…"
-        okBtn.isEnabled = false
+        okBtn.isEnabled = false; okBtn.alpha = 0.5f
 
         val myIndex = index
         Thread {
@@ -186,13 +197,13 @@ class SortPhotosActivity : Activity() {
                 currentGuess = g
                 if (g.type == null) {
                     guessView.text = "🤔 Not sure – please tap the work type.\n(${g.reason})"
-                    okBtn.isEnabled = false
+                    okBtn.isEnabled = false; okBtn.alpha = 0.5f
                 } else {
                     val workTxt = g.work?.folderName ?: if (g.newWork) "new work" else "pick work"
                     val stageTxt = g.stage.substringAfter("-")
                     guessView.text = (if (g.sure) "🤖 " else "🤔 Maybe: ") +
                         "${g.type}  •  $workTxt  •  $stageTxt\n(${g.reason})"
-                    okBtn.isEnabled = true
+                    okBtn.isEnabled = true; okBtn.alpha = 1f
                 }
             }
         }.start()
