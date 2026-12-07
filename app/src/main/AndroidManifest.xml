@@ -13,7 +13,7 @@
         tools:ignore="ScopedStorage" />
 
     <application
-        android:label="File Arranger"
+        android:label="File Arranger Lite"
         android:icon="@android:drawable/ic_menu_sort_by_size"
         android:requestLegacyExternalStorage="true"
         android:theme="@android:style/Theme.Material.Light.DarkActionBar">
