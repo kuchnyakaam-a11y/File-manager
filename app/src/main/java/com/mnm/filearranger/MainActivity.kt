@@ -172,7 +172,7 @@ class MainActivity : Activity() {
         // ----- Card 2: arrange -----
         val arrangeCard = Ui.card(this)
         arrangeCard.addView(Ui.sectionTitle(this, "Arrange files", R.drawable.ic_arrange))
-        arrangeCard.addView(Ui.hint(this, "Date  ›  File type  ›  Category\ne.g. 2026-12-08 › Photos › People,   2026-12-08 › PDF"))
+        arrangeCard.addView(Ui.hint(this, "Today's date  ›  File type  ›  Category\ne.g. 2026-12-08 › Photos › People,   2026-12-08 › PDF"))
 
         val dateRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -181,7 +181,7 @@ class MainActivity : Activity() {
         dateRow.addView(TextView(this).apply { text = "Date folder"; textSize = 14f; setTextColor(Ui.TEXT) })
         dateSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Each day", "Each month", "Each year"))
+                listOf("Today's date (when sorting)", "Each file's date", "Each file's month", "Each file's year"))
             background = Ui.rounded(this@MainActivity, Ui.GREEN_LIGHT, 10)
             setPadding(Ui.dp(this@MainActivity, 8), 0, 0, 0)
         }
@@ -387,7 +387,9 @@ class MainActivity : Activity() {
         if (!folder.isDirectory) { toast("Folder not found: ${folder.path}"); return }
         val includeSub = subfolderCheck.isChecked
         val useCategories = categoryCheck.isChecked
-        val datePattern = when (dateSpinner.selectedItemPosition) { 1 -> "yyyy-MM"; 2 -> "yyyy"; else -> "yyyy-MM-dd" }
+        val dateMode = dateSpinner.selectedItemPosition
+        val datePattern = when (dateMode) { 2 -> "yyyy-MM"; 3 -> "yyyy"; else -> "yyyy-MM-dd" }
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date())
 
         setBusy(true)
         log(if (dryRun) "PREVIEW (nothing is moved)\n" else "ARRANGING...\n", clear = true)
@@ -401,7 +403,7 @@ class MainActivity : Activity() {
 
             files.forEachIndexed { i, f ->
                 val type = typeOf(f)
-                val date = fmt.format(java.util.Date(dateOf(f)))
+                val date = if (dateMode == 0) today else fmt.format(java.util.Date(dateOf(f)))
                 val cat = if (useCategories && (type == "Photos" || type == "Videos")) categoryOf(f, type) else null
                 val rel = if (cat != null) "$date/$type/$cat" else "$date/$type"
                 val destDir = File(folder, rel)
