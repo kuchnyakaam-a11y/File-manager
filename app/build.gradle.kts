@@ -8,20 +8,11 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.mnm.workphotoslite"
+        applicationId = "com.mnm.workphotostest"
         minSdk = 24
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
-    }
-
-    signingConfigs {
-        getByName("debug") {
-            storeFile = file("filearranger.jks")
-            storePassword = "filearranger"
-            keyAlias = "filearranger"
-            keyPassword = "filearranger"
-        }
     }
 
     buildTypes {
