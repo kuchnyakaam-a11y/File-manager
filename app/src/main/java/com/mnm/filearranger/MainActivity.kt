@@ -116,7 +116,6 @@ class MainActivity : Activity() {
     private lateinit var pathInput: EditText
     private lateinit var subfolderCheck: CheckBox
     private lateinit var categoryCheck: CheckBox
-    private lateinit var dateSpinner: Spinner
     private lateinit var logView: TextView
     private lateinit var logScroll: ScrollView
     private lateinit var buttons: List<View>
@@ -172,23 +171,8 @@ class MainActivity : Activity() {
         // ----- Card 2: arrange -----
         val arrangeCard = Ui.card(this)
         arrangeCard.addView(Ui.sectionTitle(this, "Arrange files", R.drawable.ic_arrange))
-        arrangeCard.addView(Ui.hint(this, "Today's date  ›  File type  ›  Category\ne.g. 2026-12-08 › Photos › People,   2026-12-08 › PDF"))
+        arrangeCard.addView(Ui.hint(this, "One folder for today's sort  ›  Category  ›  Year  ›  Month\ne.g. 2026-12-08 › Photos › People › 2026 › 12-December"))
 
-        val dateRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, Ui.dp(this@MainActivity, 10), 0, Ui.dp(this@MainActivity, 4))
-        }
-        dateRow.addView(TextView(this).apply { text = "Date folder"; textSize = 14f; setTextColor(Ui.TEXT) })
-        dateSpinner = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Today's date (when sorting)", "Each file's date", "Each file's month", "Each file's year"))
-            background = Ui.rounded(this@MainActivity, Ui.GREEN_LIGHT, 10)
-            setPadding(Ui.dp(this@MainActivity, 8), 0, 0, 0)
-        }
-        dateRow.addView(dateSpinner, LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1f).apply {
-            marginStart = Ui.dp(this@MainActivity, 12)
-        })
-        arrangeCard.addView(dateRow)
 
         categoryCheck = Ui.styleCheck(this, CheckBox(this).apply {
             text = "Find photo category (People, Scenery…)"; isChecked = true })
@@ -250,7 +234,7 @@ class MainActivity : Activity() {
         arrangeBtn.setOnClickListener {
             AlertDialog.Builder(this)
                 .setTitle("Arrange files?")
-                .setMessage("Files will be moved into Date / Type / Category folders. You can Undo later.")
+                .setMessage("All files go into one folder named with today's date, then Category › Year › Month. You can Undo later.")
                 .setPositiveButton("Arrange") { _, _ -> run(dryRun = false) }
                 .setNegativeButton("Cancel", null)
                 .show()
@@ -387,15 +371,14 @@ class MainActivity : Activity() {
         if (!folder.isDirectory) { toast("Folder not found: ${folder.path}"); return }
         val includeSub = subfolderCheck.isChecked
         val useCategories = categoryCheck.isChecked
-        val dateMode = dateSpinner.selectedItemPosition
-        val datePattern = when (dateMode) { 2 -> "yyyy-MM"; 3 -> "yyyy"; else -> "yyyy-MM-dd" }
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date())
 
         setBusy(true)
         log(if (dryRun) "PREVIEW (nothing is moved)\n" else "ARRANGING...\n", clear = true)
 
         Thread {
-            val fmt = SimpleDateFormat(datePattern, Locale.US)
+            val yearFmt = SimpleDateFormat("yyyy", Locale.US)
+            val monthFmt = SimpleDateFormat("MM-MMMM", Locale.ENGLISH)
             val files = collectFiles(folder, includeSub, folder)
             val counts = sortedMapOf<String, Int>()
             val moves = mutableListOf<Move>()
@@ -403,9 +386,11 @@ class MainActivity : Activity() {
 
             files.forEachIndexed { i, f ->
                 val type = typeOf(f)
-                val date = if (dateMode == 0) today else fmt.format(java.util.Date(dateOf(f)))
+                val fileDate = java.util.Date(dateOf(f))
+                val yearMonth = "${yearFmt.format(fileDate)}/${monthFmt.format(fileDate)}"
                 val cat = if (useCategories && (type == "Photos" || type == "Videos")) categoryOf(f, type) else null
-                val rel = if (cat != null) "$date/$type/$cat" else "$date/$type"
+                // <today>/<Type>[/<Category>]/<Year>/<MM-Month>
+                val rel = if (cat != null) "$today/$type/$cat/$yearMonth" else "$today/$type/$yearMonth"
                 val destDir = File(folder, rel)
                 if (f.parentFile == destDir) return@forEachIndexed             // already in place
                 val key = if (cat != null) "$type / $cat" else type
