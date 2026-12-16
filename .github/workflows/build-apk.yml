@@ -1,7 +1,7 @@
-name: Build APK
+name: Build Small Habits APK
 on:
   push:
-    branches: [main]
+    branches: [small-habits]
   workflow_dispatch:
 permissions:
   contents: write
@@ -26,6 +26,8 @@ jobs:
           path: SmallHabits.apk
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
+          tag_name: small-habits-v1.0.${{ github.run_number }}
           name: Small Habits v1.0.${{ github.run_number }}
           files: SmallHabits.apk
+          target_commitish: ${{ github.sha }}
+          make_latest: 'false'
