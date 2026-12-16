@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Small Habits</title>
+<meta name="claude:search" content="A personal habit tracker for building small daily habits. Each day shows a few habits to tick off, a nightly reflection with two questions, a streak counter and a calendar grid of progress. A library tab lists 24 self-improvement tips in four colour-coded groups: influence, relationships, health and wisdom. Similar to a daily habit checklist or streak app.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf8f2,#14161a);--card:light-dark(#fff,#1f2227);--ink:light-dark(#1f2328,#eef0f2);--mute:light-dark(#6b6f75,#9aa0a6);--line:light-dark(#ece6da,#2c3036);--blue:#2f6db5;--pink:#c2476b;--green:#2e8b57;--gold:#b07a12;--dark:light-dark(#1f2328,#2a2e35)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:0 auto;padding:0 16px 110px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--dark);color:#fff;padding:22px 20px 26px;border-radius:0 0 28px 28px}
+header .in{max-width:528px;margin:0 auto;display:flex;align-items:center;gap:18px}
+header h1{margin:0;font-size:34px;line-height:1.05;font-weight:800}
+header p{margin:4px 0 0;opacity:.75;font-size:15px}
+.ring{flex:none;width:92px;height:92px;position:relative;margin-left:auto}
+.ring svg{transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:22px;font-weight:800}
+.stats{display:flex;gap:10px;max-width:528px;margin:16px auto 0}
+.stats div{flex:1;background:rgba(255,255,255,.08);border-radius:16px;padding:10px 12px}
+.stats b{display:block;font-size:24px;font-weight:800;line-height:1.1}
+.stats span{font-size:13px;opacity:.75}
+</style>
+<header>
+ <div class="in"><div><h1>Small Habits</h1><p id="sub">Better life, one day at a time</p></div>
+ <div class="ring"><svg width="92" height="92"><circle cx="46" cy="46" r="38" stroke="rgba(255,255,255,.15)" stroke-width="10" fill="none"/><circle id="arc" cx="46" cy="46" r="38" stroke="#4fc38a" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="238.8" stroke-dashoffset="238.8" style="transition:stroke-dashoffset .4s"/></svg><b id="pct">0%</b></div></div>
+ <div class="stats"><div><b id="st-streak">0</b><span>day streak 🔥</span></div><div><b id="st-days">0</b><span>perfect days</span></div><div><b id="st-day">–</b><span id="st-daylbl">day</span></div></div>
+</header>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
+nav button{flex:1;max-width:180px;background:none;border:0;padding:8px 4px;border-radius:14px;font-size:13px;font-weight:600;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px}
+nav button i{font-style:normal;font-size:22px}
+nav button[aria-current=true]{color:var(--ink);background:var(--bg)}
+section[hidden]{display:none}
+h2{font-size:22px;margin:24px 0 10px;font-weight:800}
+.date{display:flex;align-items:center;justify-content:space-between;margin-top:18px}
+.date h2{margin:0}
+.date button{border:1px solid var(--line);background:var(--card);border-radius:12px;width:44px;height:44px;font-size:20px}
+.phase{color:var(--mute);font-size:15px;margin:4px 0 12px}
+.hab{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--card);border:2px solid transparent;border-radius:20px;padding:14px 16px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,.05);transition:border-color .2s,background .2s}
+.hab .em{font-size:34px;width:44px;text-align:center;flex:none}
+.hab b{display:block;font-size:18px;line-height:1.2}
+.hab small{display:block;color:var(--mute);font-size:14px;margin-top:2px}
+.hab .ck{margin-left:auto;flex:none;width:34px;height:34px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center;font-size:18px;font-weight:800;color:#fff}
+.hab[aria-pressed=true]{border-color:var(--c)}
+.hab[aria-pressed=true] .ck{background:var(--c);border-color:var(--c)}
+.hab[aria-pressed=true] .ck::after{content:"✓"}
+.night{background:var(--card);border-radius:20px;padding:16px;margin-top:6px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.night label{display:block;font-weight:700;margin:4px 0 6px}
+.night textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:64px;resize:vertical;margin-bottom:10px}
+.saved{font-size:13px;color:var(--mute);height:18px}
+.msg{background:var(--card);border-left:6px solid var(--gold);border-radius:14px;padding:14px 16px;margin:10px 0;font-size:15px}
+</style>
+<main>
+<section id="v-today">
+ <div class="date"><button id="prev" aria-label="Previous day">‹</button><h2 id="dlabel">Today</h2><button id="next" aria-label="Next day">›</button></div>
+ <p class="phase" id="phase"></p>
+ <div id="msg"></div>
+ <div id="list"></div>
+ <h2>🌙 Tonight</h2>
+ <div class="night">
+  <label for="fix">What do I need to fix?</label>
+  <textarea id="fix" placeholder="One thing that didn't go well today…"></textarea>
+  <label for="plan">What will I do tomorrow?</label>
+  <textarea id="plan" placeholder="One small promise for tomorrow…"></textarea>
+  <div class="saved" id="saved"></div>
+ </div>
+</section>
+
+<style>
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal .wd{font-size:12px;color:var(--mute);text-align:center;font-weight:600}
+.cal button{aspect-ratio:1;border:0;border-radius:12px;background:var(--card);font-size:15px;font-weight:700;display:grid;place-items:center;position:relative;min-height:40px}
+.cal button.out{opacity:.25}
+.cal button.today{outline:3px solid var(--ink);outline-offset:-3px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:10px 0}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+.mnav{display:flex;align-items:center;justify-content:space-between;margin:18px 0 10px}
+.mnav h2{margin:0}
+.mnav button{border:1px solid var(--line);background:var(--card);border-radius:12px;width:44px;height:44px;font-size:20px}
+.bars div{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:15px}
+.bars span:first-child{flex:0 0 42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bars .tr{flex:1;height:12px;background:var(--line);border-radius:6px;overflow:hidden}
+.bars .tr i{display:block;height:100%;border-radius:6px}
+.bars b{flex:0 0 44px;text-align:right}
+</style>
+<section id="v-progress" hidden>
+ <div class="mnav"><button id="mprev" aria-label="Previous month">‹</button><h2 id="mlabel"></h2><button id="mnext" aria-label="Next month">›</button></div>
+ <div class="cal" id="cal"></div>
+ <div class="legend"><span><i style="background:#2e8b57"></i>All done</span><span><i style="background:#8cc9a5"></i>Some done</span><span><i style="background:var(--card);border:1px solid var(--line)"></i>Not yet</span></div>
+ <p class="phase">Tap a day to open it.</p>
+ <h2>How each habit is going</h2>
+ <div class="bars" id="bars"></div>
+</section>
+
+<style>
+.grp{border-radius:22px;padding:14px;margin-bottom:16px}
+.grp h3{margin:0 0 10px;color:#fff;border-radius:14px;padding:10px 14px;font-size:19px;font-weight:800}
+.tip{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:10px 12px;margin-top:8px}
+.tip .em{font-size:28px;width:38px;text-align:center;flex:none}
+.tip b{display:block;font-size:16px;line-height:1.25}
+.tip small{color:var(--mute);font-size:13px}
+.tip .when{margin-left:auto;flex:none;font-size:12px;font-weight:700;color:var(--mute);text-align:right}
+</style>
+<section id="v-tips" hidden>
+ <h2>All 24 tips</h2>
+ <p class="phase">The month beside each tip is when it joins your plan.</p>
+ <div id="tips"></div>
+</section>
+</main>
+
+<nav>
+ <button data-v="today" aria-current="true"><i>✅</i>Today</button>
+ <button data-v="progress"><i>📅</i>Progress</button>
+ <button data-v="tips"><i>💡</i>All tips</button>
+</nav>
+
+<script>
+{
+const G={inf:['Influence','var(--blue)','#e3ecf8','🗣️'],rel:['Relationships','var(--pink)','#f8e3ea','❤️'],hea:['Health','var(--green)','#e1f1e7','💪'],wis:['Wisdom','var(--gold)','#f6ecd6','🧠']};
+const H=[
+['curious','inf','👀','Be curious, not clever','Be interested, not interesting'],
+['praise','inf','💎','Praise character','Mindset & strength, beyond looks'],
+['please','inf','🙏','Start with "please"','Not reluctant questions'],
+['validate','inf','🤝','Validate','…and they open up more'],
+['pause','inf','🕊️','Pause · Validate · Praise','To calm an argument'],
+['firstlast','inf','⏱️','Go first or last','People remember start & end'],
+['ask','rel','❓','Ask, don\'t command','Support, not control'],
+['smalltalk','rel','☕','Small talk = big bonds','Enjoy one casual chat'],
+['listen','rel','👂','Listen, don\'t fix','When someone vents, just listen'],
+['feel','rel','🚫','Don\'t tell her how to feel','Or what to worry about'],
+['control','rel','🗝️','No controlling words','Talk to him in a healthier way'],
+['trigger','rel','🪞','Trigger = chance to grow','Reflect, don\'t react'],
+['health','hea','⚖️','Health before ambition','Eat, move, sleep on time'],
+['promise','hea','✅','Keep a small promise','Promise one small thing & do it'],
+['plank','hea','🧘','1-minute plank','For a stronger lower back'],
+['salad','hea','🥗','Salad before junk','Curbs sugar spikes'],
+['paraben','hea','🧴','Go paraben-free','Check your care products'],
+['needs','wis','📝','Needs vs wants','Write them on paper'],
+['redflags','wis','🚩','Fix your own red flags','Before judging others'],
+['choices','wis','🎯','Small choices → confidence','Decide one small thing quickly'],
+['minute','wis','⚡','Under 1 minute? Do it now','Reply, tidy, note it down'],
+['stuck','wis','🌱','Stuck = growing','It\'s part of the process'],
+['nightly','wis','🌙','Nightly question','Fix what? Do what? (below)'],
+['lessons','wis','📚','2 lessons a month','Learn to help others']];
+const BY=Object.fromEntries(H.map(h=>[h[0],h]));
+const M27=[['promise','minute'],['plank','salad'],['listen','curious'],['needs'],['please','ask'],['health','choices'],['praise','validate'],['smalltalk','firstlast'],['pause','trigger'],['feel','control'],['redflags','stuck'],['paraben']];
+const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const $=i=>document.getElementById(i);
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const START=new Date(2026,11,17);
+function plan(d){
+ const y=d.getFullYear(),m=d.getMonth(),t=d.getDate();
+ if(d<START)return null;
+ if(y===2026&&m===11)return t<=23?{ids:['promise','minute','nightly'],name:'Dec 17–23 · Build the base'}:{ids:['promise','minute','plank','listen','nightly'],name:'Dec 24–31 · Add two more'};
+ const ids=[...(M27[m]||[])];ids.push('nightly');
+ return{ids,name:MN[m]+' '+y+' · '+(m===11?'Last two + review the year':'This month\'s two habits')};
+}
+const when={promise:'Dec',minute:'Dec',nightly:'Dec',plank:'Dec 24',listen:'Dec 24',lessons:'The rule'};
+M27.forEach((p,i)=>p.forEach(id=>{if(!when[id])when[id]=MN[i].slice(0,3)}));
+
+let days={};
+try{days=JSON.parse(localStorage.getItem('sh-days-v1')||'{}')}catch(e){}
+const saveLocal=()=>{try{localStorage.setItem('sh-days-v1',JSON.stringify(days))}catch(e){}};
+let db=null,uid=null;
+const today=new Date();today.setHours(0,0,0,0);
+let cur=new Date(today<START?today:today);
+let calM=new Date((today<START?START:today).getFullYear(),(today<START?START:today).getMonth(),1);
+
+function rec(k){return days[k]||{done:[],fix:'',plan:'',ts:0}}
+function stat(k){const p=plan(parse(k));if(!p)return null;const r=rec(k);const n=p.ids.filter(i=>i==='nightly'?(r.done.includes('nightly')):r.done.includes(i)).length;return{n,tot:p.ids.length}}
+
+function renderToday(){
+ const k=iso(cur),p=plan(cur),r=rec(k);
+ const diff=Math.round((cur-today)/864e5);
+ $('dlabel').textContent=diff===0?'Today':diff===-1?'Yesterday':diff===1?'Tomorrow':cur.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
+ $('phase').textContent=(diff===0||diff===-1||diff===1?cur.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})+' · ':'')+(p?p.name:'Your plan starts on 17 December');
+ $('msg').innerHTML=!p?'<div class="msg">Your habits start tomorrow, <b>17 December</b>. Tonight, try the nightly question below to warm up.</div>':diff>0?'<div class="msg">This day is still ahead. You can tick it when it comes.</div>':(cur.getMonth()===11&&cur.getDate()===31&&cur.getFullYear()===2026)?'<div class="msg">Last day of the sprint. Look back at your 15 days and choose what to keep for January.</div>':'';
+ const ids=p?p.ids:[];
+ $('list').innerHTML=ids.map(id=>{const h=BY[id];return `<button class="hab" data-id="${id}" style="--c:${G[h[1]][1]}" aria-pressed="${r.done.includes(id)}" ${diff>0?'disabled':''}><span class="em">${h[2]}</span><span><b>${h[3]}</b><small>${h[4]}</small></span><span class="ck"></span></button>`}).join('');
+ $('fix').value=r.fix||'';$('plan').value=r.plan||'';$('saved').textContent='';
+ $('next').disabled=false;
+ header();
+}
+function header(){
+ const k=iso(cur),s=stat(k);
+ const pct=s?Math.round(s.n/s.tot*100):0;
+ $('pct').textContent=pct+'%';$('arc').style.strokeDashoffset=238.8*(1-pct/100);
+ let streak=0,d=new Date(today);
+ const s0=stat(iso(d));if(!(s0&&s0.n===s0.tot))d.setDate(d.getDate()-1);
+ while(true){const s=stat(iso(d));if(s&&s.n===s.tot){streak++;d.setDate(d.getDate()-1)}else break}
+ $('st-streak').textContent=streak;
+ $('st-days').textContent=Object.keys(days).filter(k=>{const s=stat(k);return s&&s.n===s.tot}).length;
+ const end=new Date(2026,11,31);
+ if(today<START){$('st-day').textContent='0';$('st-daylbl').textContent='starts tomorrow'}
+ else if(today<=end){$('st-day').textContent=Math.round((today-START)/864e5)+1+'/15';$('st-daylbl').textContent='December sprint'}
+ else{$('st-day').textContent=Math.round((today-START)/864e5)+1;$('st-daylbl').textContent='days on the journey'}
+}
+let tmr=null;
+function update(k,fn){const r={...rec(k),done:[...rec(k).done]};fn(r);r.ts=Date.now();days[k]=r;saveLocal();push(k)}
+function push(k){if(!db||!uid)return;clearTimeout(push[k]);push[k]=setTimeout(()=>{try{db.doc('data/users/'+uid+'/'+k).set(days[k]).catch(()=>{})}catch(e){}},400)}
+
+$('list').addEventListener('click',e=>{const b=e.target.closest('.hab');if(!b||b.disabled)return;const id=b.dataset.id,k=iso(cur);
+ update(k,r=>{r.done=r.done.includes(id)?r.done.filter(x=>x!==id):[...r.done,id]});
+ b.setAttribute('aria-pressed',rec(k).done.includes(id));header();
+ const s=stat(k);if(s&&s.n===s.tot&&navigator.vibrate)try{navigator.vibrate(60)}catch(e){}
+});
+for(const f of['fix','plan'])$(f).addEventListener('input',()=>{const k=iso(cur);update(k,r=>{r[f]=$(f).value;if((r.fix||'').trim()&&(r.plan||'').trim()&&plan(cur)&&!r.done.includes('nightly'))r.done.push('nightly')});
+ const n=$('list').querySelector('[data-id=nightly]');if(n)n.setAttribute('aria-pressed',rec(k).done.includes('nightly'));header();
+ $('saved').textContent='Saved ✓';clearTimeout(tmr);tmr=setTimeout(()=>$('saved').textContent='',1500)});
+$('prev').onclick=()=>{cur.setDate(cur.getDate()-1);renderToday()};
+$('next').onclick=()=>{cur.setDate(cur.getDate()+1);renderToday()};
+
+function renderCal(){
+ const y=calM.getFullYear(),m=calM.getMonth();
+ $('mlabel').textContent=MN[m]+' '+y;
+ const first=new Date(y,m,1),off=(first.getDay()+6)%7,n=new Date(y,m+1,0).getDate();
+ let h=['Mo','Tu','We','Th','Fr','Sa','Su'].map(w=>`<span class="wd">${w}</span>`).join('');
+ for(let i=0;i<off;i++)h+='<span></span>';
+ for(let d=1;d<=n;d++){const dt=new Date(y,m,d),k=iso(dt),s=stat(k);
+  let bg='';if(s&&s.n===s.tot)bg='background:#2e8b57;color:#fff';else if(s&&s.n>0)bg='background:#8cc9a5;color:#10301e';
+  h+=`<button data-k="${k}" class="${!s?'out':''} ${k===iso(today)?'today':''}" style="${bg}" ${!s?'disabled':''} aria-label="${dt.toDateString()}${s?', '+s.n+' of '+s.tot+' done':''}">${d}</button>`}
+ $('cal').innerHTML=h;
+ // bars for habits in this month
+ const cnt={},tot={};
+ for(let d=1;d<=n;d++){const dt=new Date(y,m,d);if(dt>today)break;const p=plan(dt);if(!p)continue;const r=rec(iso(dt));p.ids.forEach(id=>{tot[id]=(tot[id]||0)+1;if(r.done.includes(id))cnt[id]=(cnt[id]||0)+1})}
+ const ids=Object.keys(tot);
+ $('bars').innerHTML=ids.length?ids.map(id=>{const h=BY[id],p=Math.round((cnt[id]||0)/tot[id]*100);return `<div><span>${h[2]} ${h[3]}</span><span class="tr"><i style="width:${p}%;background:${G[h[1]][1]}"></i></span><b>${p}%</b></div>`}).join(''):'<p class="phase">Nothing to show yet for this month.</p>';
+}
+$('cal').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;cur=parse(b.dataset.k);show('today');renderToday()});
+$('mprev').onclick=()=>{calM.setMonth(calM.getMonth()-1);renderCal()};
+$('mnext').onclick=()=>{calM.setMonth(calM.getMonth()+1);renderCal()};
+
+$('tips').innerHTML=Object.entries(G).map(([g,[name,c,bg,em]])=>`<div class="grp" style="background:light-dark(${bg},#1b1e23)"><h3 style="background:${c}">${em} ${name}</h3>${H.filter(h=>h[1]===g).map(h=>`<div class="tip"><span class="em">${h[2]}</span><span><b>${h[3]}</b><small>${h[4]}</small></span><span class="when">${when[h[0]]||''}</span></div>`).join('')}</div>`).join('');
+
+function show(v){document.querySelectorAll('section').forEach(s=>s.hidden=s.id!=='v-'+v);document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v));if(v==='progress')renderCal();scrollTo(0,0)}
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
+
+renderToday();
+
+(async()=>{try{
+ const u=await window.claude?.use?.('user');const d=await window.claude?.use?.('db');if(!u||!d)return;
+ uid=await u.id();if(!uid)return;db=d;
+ const snap=await db.collection('data/users/'+uid).get();
+ let changed=false;
+ for(const doc of snap.docs){const k=doc.id,v=doc.data();if(!days[k]||(v.ts||0)>(days[k].ts||0)){days[k]={done:[...(v.done||[])],fix:v.fix||'',plan:v.plan||'',ts:v.ts||0};changed=true}}
+ const remote=new Set(snap.docs.map(x=>x.id));
+ if(!snap.metadata?.fromCache)for(const k of Object.keys(days))if(!remote.has(k))push(k);
+ if(changed){saveLocal();renderToday();if(!$('v-progress').hidden)renderCal()}
+}catch(e){}})();
+}
+</script>
+</body></html>
